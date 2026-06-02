@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI 情绪板</title>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+  <link rel="stylesheet" href="./styles.css?v=20260602-interaction1" />
+  </head>
+  <body>
+    <div class="board-shell">
+      <header class="board-topbar">
+        <div class="week-title">
+          <strong id="weekNumber">Week</strong>
+          <span>|</span>
+          <span id="weekTitle"></span>
+        </div>
+        <div class="top-actions">
+          <button id="prevWeek" class="text-btn" title="上一周">‹</button>
+          <button id="currentWeek" class="text-btn">Today</button>
+          <button id="nextWeek" class="text-btn" title="下一周">›</button>
+        </div>
+      </header>
+
+      <main class="canvas-wrap">
+        <section class="week-board" id="weekView">
+          <div class="days-grid" id="daysGrid"></div>
+          <article class="notes-zone">
+            <div class="notes-label">NOTES</div>
+            <textarea id="weekNote" placeholder="Paste text, links, or images anywhere. Notes will live here."></textarea>
+          </article>
+        </section>
+
+        <section class="library-view hidden" id="libraryView">
+          <div class="library-header">
+            <div>
+              <p class="eyebrow">Library</p>
+              <h2>素材库</h2>
+            </div>
+            <input id="searchInput" type="search" placeholder="搜索标签、标题、备注或链接" />
+          </div>
+          <div class="filter-row" id="filters">
+            <button class="active" data-filter="all">全部</button>
+            <button data-filter="image">图片</button>
+            <button data-filter="link">链接</button>
+            <button data-filter="interaction">互动</button>
+            <button data-filter="clip">局部</button>
+            <button data-filter="favorite">收藏</button>
+          </div>
+          <div class="library-grid" id="libraryGrid"></div>
+        </section>
+
+        <section class="references-view hidden" id="referencesView">
+          <div class="library-header">
+            <div>
+              <p class="eyebrow">References</p>
+              <h2>参考网站</h2>
+            </div>
+            <input id="referenceSearch" type="search" placeholder="搜索网站、分类、用途或标签" />
+          </div>
+          <div class="filter-row reference-filter-row" id="referenceFilters"></div>
+          <div class="reference-grid" id="referenceGrid"></div>
+        </section>
+      </main>
+
+      <nav class="floating-tools" aria-label="工具">
+        <button class="tool-btn" id="openAdd" title="添加素材">＋</button>
+        <button class="tool-btn" data-view="week" title="周视图">▦</button>
+        <button class="tool-btn" data-view="library" title="素材库">⌁</button>
+        <button class="tool-btn" data-view="references" title="参考网站">⌘</button>
+        <button class="tool-btn" id="openSummary" title="高频词">#</button>
+        <button class="tool-btn" id="openSettings" title="AI 设置">⚙</button>
+        <button class="tool-btn" id="closeDetail" title="取消选择">×</button>
+      </nav>
+
+      <aside class="detail-drawer" id="detailPanel" aria-live="polite"></aside>
+    </div>
+
+    <dialog class="modal" id="addModal">
+      <form method="dialog" class="modal-card">
+        <header>
+          <h3>添加到今天</h3>
+          <button value="cancel" aria-label="关闭">×</button>
+        </header>
+        <p class="modal-hint">也可以直接在页面任意空白处粘贴图片或链接。</p>
+        <div class="add-tabs">
+          <button type="button" class="active" data-add-tab="image">上传图片</button>
+          <button type="button" data-add-tab="link">收藏链接</button>
+        </div>
+
+        <section class="add-pane" id="imagePane">
+          <label class="drop-zone" for="imageInput">
+            <input id="imageInput" type="file" accept="image/png,image/jpeg,image/webp" />
+            <strong>选择图片或拖到这里</strong>
+            <span>自动进入今天，并生成设计术语</span>
+          </label>
+        </section>
+
+        <section class="add-pane hidden" id="linkPane">
+          <label>
+            <span>网址</span>
+            <input id="linkUrl" type="url" placeholder="https://..." />
+          </label>
+          <label>
+            <span>标题</span>
+            <input id="linkTitle" type="text" placeholder="例如：复古毛毡胸针参考" />
+          </label>
+          <label>
+            <span>封面截图，可选</span>
+            <input id="linkCover" type="file" accept="image/png,image/jpeg,image/webp" />
+          </label>
+          <label class="inline-check">
+            <input id="linkInteraction" type="checkbox" />
+            <span>收录为互动效果</span>
+          </label>
+          <label>
+            <span>互动备注，可选</span>
+            <textarea id="linkNote" rows="3" placeholder="例如：左侧文案 sticky 固定，右侧卡片随滚动纵向进入；按钮悬停有轻微位移和阴影。"></textarea>
+          </label>
+          <button type="button" class="compact-primary" id="saveLink">保存链接</button>
+        </section>
+      </form>
+    </dialog>
+
+    <dialog class="modal" id="settingsModal">
+      <form method="dialog" class="modal-card settings-card">
+        <header>
+          <h3>AI 关键词工作流</h3>
+          <button value="cancel" aria-label="关闭">×</button>
+        </header>
+        <p class="modal-hint" id="apiStatus">默认使用 Gemini。这里的提示词会同时用于自动生成和手动复制流程。</p>
+        <label>
+          <span>关键词提示词</span>
+          <textarea id="promptInput" rows="7"></textarea>
+        </label>
+        <button type="button" class="compact-primary copy-prompt-btn" id="copyBasePrompt">
+          <span class="copy-label">复制当前 Prompt</span>
+        </button>
+        <details class="api-optional" open>
+          <summary>AI Provider 设置</summary>
+          <p class="modal-hint">Gemini / OpenAI / 自定义服务共用这套配置。前端只显示是否已配置，不回显完整 Key。</p>
+          <label>
+            <span>Provider</span>
+            <select id="providerInput">
+              <option value="gemini">Gemini</option>
+              <option value="dashscope">DashScope / 通义千问</option>
+              <option value="openai">OpenAI</option>
+              <option value="custom">Custom compatible</option>
+              <option value="local">Local mock</option>
+            </select>
+          </label>
+          <label>
+            <span>API Key</span>
+            <input id="apiKeyInput" type="password" autocomplete="off" placeholder="Gemini / OpenAI API Key" />
+          </label>
+          <label>
+            <span>模型</span>
+            <input id="modelInput" type="text" placeholder="qwen-vl-plus" />
+          </label>
+          <label>
+            <span>Base URL（可选）</span>
+            <input id="baseUrlInput" type="url" placeholder="https://dashscope.aliyuncs.com/compatible-mode/v1" />
+          </label>
+          <div class="settings-actions">
+            <button type="button" class="text-btn" id="clearApiKey">清空 Key</button>
+            <button type="button" class="compact-primary" id="saveSettings">保存设置</button>
+          </div>
+        </details>
+      </form>
+    </dialog>
+
+    <dialog class="modal" id="cropModal">
+      <form method="dialog" class="modal-card crop-card">
+        <header>
+          <h3>拆分局部素材</h3>
+          <button value="cancel" aria-label="关闭">×</button>
+        </header>
+        <div class="crop-help">在图片上拖出一个区域，保存后会作为局部元素进入今天。</div>
+        <div class="crop-stage" id="cropStage">
+          <img id="cropImage" alt="" />
+          <div class="crop-box" id="cropBox"></div>
+        </div>
+        <div class="crop-actions">
+          <button type="button" id="saveCrop" class="compact-primary">保存局部</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="summary-dialog" id="summaryModal">
+      <section class="summary-card">
+        <button class="summary-close" value="cancel" aria-label="关闭">×</button>
+        <p class="summary-kicker" id="summaryWeek">Week Summary</p>
+        <h3>Weekly Summary</h3>
+        <p class="summary-subtitle">Your design vocabulary this week</p>
+        <div class="summary-stats">
+          <div>
+            <span>Total Items</span>
+            <strong id="summaryItems">0</strong>
+          </div>
+          <div>
+            <span>Terms Found</span>
+            <strong id="summaryTerms">0</strong>
+          </div>
+        </div>
+        <div class="summary-body">
+          <div class="summary-list-pane">
+            <p class="summary-label">TOP TERMS THIS WEEK</p>
+            <ol class="summary-terms" id="summaryTermsList"></ol>
+          </div>
+          <aside class="summary-focus" id="summaryFocus"></aside>
+        </div>
+      </section>
+    </dialog>
+
+    <div class="paste-cue" id="pasteCue">Paste image / link</div>
+    <div class="toast" id="toast"></div>
+  <script src="./app.js?v=20260602-interaction1" type="module"></script>
+  </body>
+</html>
